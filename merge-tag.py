@@ -8,6 +8,8 @@ SPDX-License-Identifier: MIT
 import requests
 import subprocess
 import sys
+import time
+import urllib.parse
 import xml.etree.ElementTree as ET
 
 if len(sys.argv) != 2:
@@ -40,6 +42,26 @@ separated_techpacks = {
     "video-driver": "video",
 }
 
+# Raw file URL via the GitLab API: the /-/raw/ web route is aggressively
+# rate-limited (HTTP 429) for non-browser clients, the API is not
+def raw_url(project, file, ref="release"):
+    project = urllib.parse.quote(project, safe="")
+    file = urllib.parse.quote(file, safe="")
+    return f"https://git.codelinaro.org/api/v4/projects/{project}/repository/files/{file}/raw?ref={ref}"
+
+# GET with retries for transient errors
+def fetch(url, retries=6):
+    for attempt in range(retries):
+        response = requests.get(url)
+        if response.status_code not in (429, 500, 502, 503, 504):
+            break
+        delay = int(response.headers.get("Retry-After", 0)) or 10 * (attempt + 1)
+        print(f"HTTP {response.status_code} from server, retrying in {delay}s...")
+        time.sleep(delay)
+    if response.status_code != 200:
+        print(f"HTTP {response.status_code} for {url}")
+    return response
+
 # Input revision from user - fallback
 # for that facepalm moment when they forget to release a manifest xml
 def get_revision_from_user():
@@ -51,7 +73,7 @@ def get_revision_from_manifest(tag, path, techpack=None):
     if techpack is None:
         root = manifest_root
     else:
-        response = requests.get(f"https://git.codelinaro.org/clo/la/techpack/{techpack}/manifest/-/raw/release/{tag}.xml")
+        response = fetch(raw_url(f"clo/la/techpack/{techpack}/manifest", f"{tag}.xml"))
         if response.status_code != 200:
             print("Failed to load", techpack, "manifest!")
             return get_revision_from_user()
@@ -92,9 +114,9 @@ def get_revision(path):
         return (get_revision_from_manifest(tag, path), tag)
 
 # HERE IT BEGINS
-response = requests.get(f"https://git.codelinaro.org/clo/la/la/vendor/manifest/-/raw/release/{tag}.xml")
+response = fetch(raw_url("clo/la/la/vendor/manifest", f"{tag}.xml"))
 if response.status_code != 200:
-    print("Tag does not exist!")
+    print("Failed to load vendor manifest!")
     sys.exit(1)
 
 # print(response.content)
