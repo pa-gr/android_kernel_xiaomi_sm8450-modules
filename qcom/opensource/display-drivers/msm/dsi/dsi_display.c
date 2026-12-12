@@ -818,7 +818,9 @@ static void dsi_display_set_cmd_tx_ctrl_flags(struct dsi_display *display,
 
 		/* video panel update 51 use async wait*/
 		if (mi_get_panel_id(display->panel->mi_cfg.mi_panel_id) == N16_PANEL_PB ||
-			mi_get_panel_id(display->panel->mi_cfg.mi_panel_id) == N16_PANEL_PA) {
+			mi_get_panel_id(display->panel->mi_cfg.mi_panel_id) == N16_PANEL_PA ||
+			mi_get_panel_id(display->panel->mi_cfg.mi_panel_id) == M16T_PANEL_PA ||
+			mi_get_panel_id(display->panel->mi_cfg.mi_panel_id) == M16T_PANEL_PB) {
 			buf = (u8 *)msg->tx_buf;
 			if ((buf && buf[0] == MIPI_DCS_SET_DISPLAY_BRIGHTNESS)) {
 				flags |= DSI_CTRL_CMD_ASYNC_WAIT;
